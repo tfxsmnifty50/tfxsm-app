@@ -30,8 +30,8 @@
     <div class="card"><small id="hello"></small><h2 id="planName"></h2><p class="big" id="daysLeft"></p><p id="until"></p></div>
     <div class="card" id="levelsCard">
       <h2>Today's levels</h2><small id="levelsDate"></small>
-      <h3 class="red">Red lines</h3><p class="nums red" id="red"></p>
-      <h3 class="blue">Blue lines</h3><p class="nums blue" id="blue"></p>
+      <img id="levelsImage" class="chart-image" alt="Published market chart" hidden>
+      <h3 id="levelsHeading">Levels</h3><p class="nums" id="levels"></p>
       <p id="note"></p>
     </div>
     <p class="fine">For educational purposes only. Not investment advice. Trading involves substantial risk of loss.</p>
@@ -43,15 +43,20 @@
       <h2>Publish levels</h2>
       <form id="levelsForm">
         <label>Date<input id="aDate" type="date" required></label>
-        <label>Red lines<input id="aRed" required placeholder="Separate with commas"></label>
-        <label>Blue lines<input id="aBlue" required placeholder="Separate with commas"></label>
+        <label>Chart image (optional)<input id="aImage" type="file" accept="image/*"></label>
+        <img id="imagePreview" class="chart-preview" alt="Image preview" hidden>
+        <label>Levels (optional)<textarea id="aLevels" rows="8" placeholder="Paste lines like Level 1: 25674.75"></textarea></label>
         <label>Note<input id="aNote" maxlength="300"></label>
         <button class="solid">Publish</button>
       </form>
     </div>
     <div class="card">
       <h2>Market holidays</h2>
-      <form id="holidayForm"><label>Dates (YYYY-MM-DD, commas)<input id="holidays"></label><button>Save holidays</button></form>
+      <form id="holidayForm">
+        <label>Add a date<input id="holidayDate" type="date"></label>
+        <label>Dates (YYYY-MM-DD, commas)<input id="holidays"></label>
+        <button>Save holidays</button>
+      </form>
     </div>
     <div class="card">
       <h2>Users</h2>
