@@ -2,10 +2,11 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebas
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
   signOut, deleteUser, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, Timestamp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-storage.js';
 import config from './firebase-config.js';
 
 const app = initializeApp(config);
-const auth = getAuth(app), db = getFirestore(app);
+const auth = getAuth(app), db = getFirestore(app), storage = getStorage(app);
 const $ = (id) => document.getElementById(id);
 const say = (text) => ($('msg').textContent = text);
 const ymd = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
@@ -98,8 +99,12 @@ async function load(user) {
     const levels = (await getDoc(doc(db, 'levels', 'latest'))).data();
     $('levelsDate').textContent = !levels ? 'Not published yet.'
       : levels.date === ymd(new Date()) ? `For ${levels.date}` : `Old levels from ${levels.date}. Today's are not published yet.`;
-    $('red').textContent = levels?.red.join('  ·  ') || '—';
-    $('blue').textContent = levels?.blue.join('  ·  ') || '—';
+    const publishedLevels = levels?.levels || [...(levels?.red || []), ...(levels?.blue || [])];
+    $('levelsHeading').hidden = !publishedLevels.length;
+    $('levels').hidden = !publishedLevels.length;
+    $('levels').textContent = publishedLevels.join('\n');
+    $('levelsImage').hidden = !levels?.imageUrl;
+    $('levelsImage').src = levels?.imageUrl || '';
     $('note').textContent = levels?.note || '';
   }
   $('home').hidden = false;
@@ -114,12 +119,61 @@ async function loadAdmin() {
   $('admin').hidden = false;
 }
 const list = (text) => text.split(',').map((s) => s.trim()).filter(Boolean);
+$('holidayDate').onchange = () => {
+  const date = $('holidayDate').value;
+  if (!date) return;
+  const dates = list($('holidays').value);
+  if (dates.includes(date)) return say('That holiday date is already in the list.');
+  $('holidays').value = [...dates, date].join(', ');
+  $('holidayDate').value = '';
+  say('Date added. Save holidays to apply.');
+};
+const parseLevels = (text) => text.split(/[,\r\n]+/).map((value) => value.trim()).filter(Boolean).map((value) => {
+  const match = value.trim().match(/^(?:\*\*)?\s*(Level\s+\d+\s*:)?\s*(-?\d+(?:\.\d+)?)\s*(?:\*\*)?\s*$/i);
+  if (!match) return null;
+  const label = match[1] ? match[1].replace(/\s*:\s*$/, ': ') : '';
+  return `${label}${match[2]}`;
+});
+
+$('aImage').onchange = () => {
+  const file = $('aImage').files[0];
+  $('imagePreview').hidden = !file;
+  if (!file) {
+    $('imagePreview').removeAttribute('src');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    $('imagePreview').src = reader.result;
+    $('imagePreview').hidden = false;
+  };
+  reader.readAsDataURL(file);
+};
 
 $('levelsForm').onsubmit = (e) => {
   e.preventDefault();
-  const red = list($('aRed').value).map(Number), blue = list($('aBlue').value).map(Number);
-  if (![...red, ...blue].every(Number.isFinite)) return say('Levels must be numbers separated by commas.');
-  run(() => setDoc(doc(db, 'levels', 'latest'), { date: $('aDate').value, red, blue, note: $('aNote').value.trim() }), 'Levels published.');
+  const levels = parseLevels($('aLevels').value);
+  const image = $('aImage').files[0];
+  if (!levels.length && !image) return say('Add levels, an image, or both.');
+  if (levels.some((level) => !level)) return say('Use one level per line, like Level 1: 25674.75.');
+  if (image && (!image.type.startsWith('image/') || image.size > 5 * 1024 * 1024)) {
+    return say('Choose an image smaller than 5 MB.');
+  }
+  run(async () => {
+    let imageUrl = '';
+    if (image) {
+      const safeName = image.name.replace(/[^a-zA-Z0-9_.-]/g, '_');
+      const imageRef = ref(storage, `levels/${$('aDate').value}-${Date.now()}-${safeName}`);
+      await uploadBytes(imageRef, image);
+      imageUrl = await getDownloadURL(imageRef);
+    }
+    await setDoc(doc(db, 'levels', 'latest'), {
+      date: $('aDate').value,
+      levels,
+      note: $('aNote').value.trim(),
+      ...(imageUrl ? { imageUrl } : {}),
+    });
+  }, 'Levels published.');
 };
 $('holidayForm').onsubmit = (e) => {
   e.preventDefault();
