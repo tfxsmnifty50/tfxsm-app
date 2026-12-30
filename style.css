@@ -17,3 +17,20 @@ button.solid{width:100%;background:var(--blue);border-color:var(--blue);color:#f
 small,.fine,footer,#until{color:var(--mute);font-size:.82rem}footer{text-align:center;padding:20px}footer a{color:inherit}
 #msg{margin-bottom:10px;font-weight:600}#msg:empty{display:none}
 ul{list-style:none}li{border-top:1px solid var(--rule);padding:12px 0;margin-top:10px;overflow-wrap:anywhere}li div{display:flex;gap:8px;margin-top:8px}li select{margin:0}
+.admin-plan-preview{display:block;margin-top:8px;line-height:1.4}
+
+.upgrade-toggle{position:fixed;z-index:30;right:18px;top:82px;padding:9px 12px;border:0;border-radius:999px;background:var(--blue);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.upgrade-panel{position:fixed;z-index:40;right:18px;top:72px;width:min(340px,calc(100vw - 36px));max-height:calc(100vh - 92px);overflow:auto;padding:16px;border:1px solid var(--rule);border-radius:18px;background:var(--card);box-shadow:0 18px 50px rgba(0,0,0,.28)}
+.upgrade-panel-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.upgrade-panel-head h2{margin:0}
+.upgrade-close{width:34px;height:34px;padding:0;border:0;font-size:1.4rem;line-height:1}
+.plans{display:grid;gap:10px}
+.plan-card{position:relative;padding:14px;border:1px solid var(--rule);border-radius:12px;background:var(--bg)}
+.plan-card h3{margin:2px 0 8px;font-size:1.05rem}
+.plan-card p{color:var(--mute);font-size:.88rem}
+.plan-card.best-value{border-color:var(--blue)}
+.plan-badge{display:inline-block;padding:4px 9px;border-radius:999px;background:var(--blue);color:#fff;font-size:.75rem;font-weight:800;margin-bottom:10px}
+.discount{display:inline-block;float:right;padding:3px 7px;border-radius:7px;background:rgba(214,40,57,.12);color:var(--red);font-size:.72rem;font-weight:800}
+.plan-price{color:var(--ink)!important;font-size:1.35rem!important;font-weight:850;margin-bottom:6px}
+.plan-price span{color:var(--mute);font-size:.78rem;font-weight:600}
+.subscribe{display:block;text-align:center;margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--blue);color:#fff;text-decoration:none;font-size:.9rem;font-weight:800}

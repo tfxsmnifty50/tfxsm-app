@@ -29,7 +29,7 @@
   <section id="home" hidden>
     <div class="card"><small id="hello"></small><h2 id="planName"></h2><p class="big" id="daysLeft"></p><p id="until"></p></div>
     <div class="card" id="levelsCard">
-      <h2>Today's levels</h2><small id="levelsDate"></small>
+      <h2 id="levelsTitle">Today's levels</h2><small id="levelsDate"></small>
       <img id="levelsImage" class="chart-image" alt="Published market chart" hidden>
       <h3 id="levelsHeading">Levels</h3><p class="nums" id="levels"></p>
       <p id="note"></p>
@@ -65,6 +65,38 @@
     </div>
   </section>
 </main>
+<button id="upgradeToggle" class="upgrade-toggle" aria-controls="upgradePanel" aria-expanded="false" hidden>
+  Upgrade
+</button>
+<aside id="upgradePanel" class="upgrade-panel" aria-label="Upgrade plan" hidden>
+  <div class="upgrade-panel-head">
+    <div><small>Premium access</small><h2>Upgrade plan</h2></div>
+    <button id="upgradeClose" class="upgrade-close" aria-label="Close upgrade plans">×</button>
+  </div>
+  <div class="plans">
+    <article class="plan-card best-value">
+      <span class="plan-badge">Best Value</span>
+      <div class="discount">50% OFF</div>
+      <h3>15 Trading Days</h3>
+      <p class="plan-price">₹1,299 <span>/ 15 days</span></p>
+      <p>Daily Nifty 50 institutional levels.</p>
+      <a id="subscribe15" class="subscribe" href="https://api.whatsapp.com/send?phone=918075524213&text=I%20want%20to%20join%20the%2015%20Trading%20Days%20Plan" target="_blank" rel="noopener">Subscribe (15 Days)</a>
+    </article>
+    <article class="plan-card">
+      <div class="discount">52% OFF</div>
+      <h3>Basic · 4 Trading Days</h3>
+      <p class="plan-price">₹499 <span>/ 4 days</span></p>
+      <p>Full access for 4 trading days.</p>
+      <a id="subscribe4" class="subscribe" href="https://api.whatsapp.com/send?phone=918075524213&text=I%20want%20to%20join%20the%204%20Trading%20Days%20Plan" target="_blank" rel="noopener">Subscribe (4 Days)</a>
+    </article>
+    <article class="plan-card">
+      <h3>Standard · 8 Trading Days</h3>
+      <p class="plan-price">₹949 <span>/ 8 days</span></p>
+      <p>Full access for 8 trading days.</p>
+      <a id="subscribe8" class="subscribe" href="https://api.whatsapp.com/send?phone=918075524213&text=I%20want%20to%20join%20the%208%20Trading%20Days%20Plan" target="_blank" rel="noopener">Subscribe (8 Days)</a>
+    </article>
+  </div>
+</aside>
 <footer><a href="privacy.html">Privacy policy</a></footer>
 <script type="module" src="app.js"></script>
 </body>

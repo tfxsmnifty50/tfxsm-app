@@ -10,6 +10,12 @@ const auth = getAuth(app), db = getFirestore(app), storage = getStorage(app);
 const $ = (id) => document.getElementById(id);
 const say = (text) => ($('msg').textContent = text);
 const ymd = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+const formatLevelsDate = (date) => new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+}).format(new Date(`${date}T12:00:00+05:30`));
 const addDay = (s) => new Date(Date.parse(s + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
 const trading = (s, holidays) => ![0, 6].includes(new Date(s + 'T00:00:00Z').getUTCDay()) && !holidays.includes(s);
 let holidays = [], users = [], signingUp = false, pendingName = '';
@@ -17,6 +23,15 @@ let holidays = [], users = [], signingUp = false, pendingName = '';
 /* The n-th trading day, counting today if the market is open today. */
 function lastDay(n) {
   let day = ymd(new Date());
+  for (;;) {
+    if (trading(day, holidays) && --n === 0) return day;
+    day = addDay(day);
+  }
+}
+
+/* Count additional trading days after an existing plan expiry. */
+function extendedLastDay(n, currentExpiresOn) {
+  let day = addDay(currentExpiresOn);
   for (;;) {
     if (trading(day, holidays) && --n === 0) return day;
     day = addDay(day);
@@ -73,6 +88,8 @@ $('remove').onclick = () => {
 onAuthStateChanged(auth, (user) => {
   for (const id of ['auth', 'home', 'admin']) $(id).hidden = true;
   $('logout').hidden = !user;
+  $('upgradeToggle').hidden = true;
+  $('upgradePanel').hidden = true;
   if (!user) { $('auth').hidden = false; if ($('msg').textContent !== 'Account deleted.') say(''); return; }
   run(() => load(user));
 });
@@ -97,8 +114,20 @@ async function load(user) {
   $('levelsCard').hidden = !active;
   if (active) {
     const levels = (await getDoc(doc(db, 'levels', 'latest'))).data();
-    $('levelsDate').textContent = !levels ? 'Not published yet.'
-      : levels.date === ymd(new Date()) ? `For ${levels.date}` : `Old levels from ${levels.date}. Today's are not published yet.`;
+    const today = ymd(new Date());
+    if (!levels) {
+      $('levelsTitle').textContent = 'Nifty 50 levels';
+      $('levelsDate').textContent = 'Not published yet.';
+    } else if (levels.date === today) {
+      $('levelsTitle').textContent = 'Today\'s levels';
+      $('levelsDate').textContent = `Nifty 50 levels updated for ${formatLevelsDate(levels.date)}`;
+    } else if (levels.date > today) {
+      $('levelsTitle').textContent = 'Latest levels';
+      $('levelsDate').textContent = `New Nifty 50 levels updated for ${formatLevelsDate(levels.date)}`;
+    } else {
+      $('levelsTitle').textContent = 'Previous levels';
+      $('levelsDate').textContent = `Nifty 50 levels from ${formatLevelsDate(levels.date)}. No new levels published yet.`;
+    }
     const publishedLevels = levels?.levels || [...(levels?.red || []), ...(levels?.blue || [])];
     $('levelsHeading').hidden = !publishedLevels.length;
     $('levels').hidden = !publishedLevels.length;
@@ -107,7 +136,37 @@ async function load(user) {
     $('levelsImage').src = levels?.imageUrl || '';
     $('note').textContent = levels?.note || '';
   }
+  setPlanMessages(me, active, left);
+  $('upgradeToggle').hidden = false;
   $('home').hidden = false;
+}
+
+function setPlanMessages(me, active, left) {
+  const plans = [
+    { id: 'subscribe4', days: 4, price: '₹499', name: 'Basic · 4 Trading Days' },
+    { id: 'subscribe8', days: 8, price: '₹949', name: 'Standard · 8 Trading Days' },
+    { id: 'subscribe15', days: 15, price: '₹1,299', name: 'Best Value · 15 Trading Days' },
+  ];
+  const currentDays = Number(me.plan) || 0;
+
+  for (const plan of plans) {
+    let action;
+    let message;
+    if (!active || !currentDays) {
+      action = `I want to join the ${plan.name} Plan`;
+      message = `${action}\n\nSelected plan: ${plan.name}\nPrice: ${plan.price}`;
+    } else if (plan.days > currentDays) {
+      action = 'I want to upgrade my plan';
+      message = `${action}\n\nCurrent plan: ${currentDays} Trading Days\nRemaining: ${left} trading day${left === 1 ? '' : 's'}\nValid until: ${me.expiresOn}\n\nUpgrade to: ${plan.name}\nPrice: ${plan.price}`;
+    } else if (plan.days === currentDays) {
+      action = 'I want to extend my plan';
+      message = `${action}\n\nCurrent plan: ${currentDays} Trading Days\nRemaining: ${left} trading day${left === 1 ? '' : 's'}\nValid until: ${me.expiresOn}\n\nExtend with: ${plan.name}\nPrice: ${plan.price}`;
+    } else {
+      action = 'I want to change my plan';
+      message = `${action}\n\nCurrent plan: ${currentDays} Trading Days\nRemaining: ${left} trading day${left === 1 ? '' : 's'}\nValid until: ${me.expiresOn}\n\nNew plan: ${plan.name}\nPrice: ${plan.price}`;
+    }
+    $(plan.id).href = `https://api.whatsapp.com/send?phone=918075524213&text=${encodeURIComponent(message)}`;
+  }
 }
 
 /* Admin panel */
@@ -189,22 +248,57 @@ function drawUsers() {
     const active = u.expiresAt && u.expiresAt.toMillis() > Date.now();
     info.textContent = `${u.name || '(no name)'} · ${u.email} — ${active ? `${daysLeft(u.expiresOn)} days left` : 'no plan'}`;
     const select = document.createElement('select');
-    select.setAttribute('aria-label', `Plan for ${u.email}`);
-    for (const [value, label] of [[4, '4 days'], [8, '8 days'], [15, '15 days'], [0, 'Remove plan']]) select.add(new Option(label, value));
+    select.setAttribute('aria-label', active ? `Add paid plan days for ${u.email}` : `Start plan for ${u.email}`);
+    for (const [value, label] of [
+      [4, active ? 'Add 4 days · Basic' : 'Start 4 days · Basic'],
+      [8, active ? 'Add 8 days · Standard' : 'Start 8 days · Standard'],
+      [15, active ? 'Add 15 days · Best Value' : 'Start 15 days · Best Value'],
+      [0, 'Remove plan'],
+    ]) select.add(new Option(label, value));
+    const preview = document.createElement('small');
+    preview.className = 'admin-plan-preview';
+    const updatePreview = () => {
+      const n = Number(select.value);
+      if (!n) {
+        preview.textContent = 'Remove this user’s active plan.';
+      } else if (active) {
+        const remaining = daysLeft(u.expiresOn);
+        preview.textContent = `Existing remaining: ${remaining} trading day${remaining === 1 ? '' : 's'} + ${n} new days = ${remaining + n} trading days total`;
+      } else {
+        preview.textContent = `Start a new ${n}-day plan from today.`;
+      }
+    };
+    select.onchange = updatePreview;
+    updatePreview();
     const button = document.createElement('button');
-    button.textContent = 'Apply';
+    button.textContent = active ? 'Verify payment & add' : 'Verify payment & start';
     button.onclick = () => {
       const n = Number(select.value);
-      if (!confirm(`${n ? `Start a new ${n}-day plan from today` : 'Remove the plan'} for ${u.email}?`)) return;
-      const expiresOn = n ? lastDay(n) : '';
+      const hasActivePlan = u.expiresAt && u.expiresAt.toMillis() > Date.now();
+      if (!confirm(`${n
+        ? hasActivePlan
+          ? `Verify payment and add ${n} trading days to ${u.email}'s existing ${daysLeft(u.expiresOn)} remaining trading days`
+          : `Start a new ${n}-day plan from today for ${u.email}`
+        : 'Remove the plan'}?`)) return;
+      const expiresOn = n ? (hasActivePlan ? extendedLastDay(n, u.expiresOn) : lastDay(n)) : '';
       const change = { plan: n, expiresOn, expiresAt: n ? Timestamp.fromDate(new Date(`${expiresOn}T23:59:59+05:30`)) : null };
       run(async () => { await updateDoc(doc(db, 'users', u.id), change); Object.assign(u, change); drawUsers(); }, 'Plan updated.');
     };
     row.append(select, button);
-    li.append(info, row);
+    li.append(info, preview, row);
     return li;
   }));
 }
 $('find').oninput = drawUsers;
+
+$('upgradeToggle').onclick = () => {
+  const panel = $('upgradePanel');
+  panel.hidden = !panel.hidden;
+  $('upgradeToggle').setAttribute('aria-expanded', String(!panel.hidden));
+};
+$('upgradeClose').onclick = () => {
+  $('upgradePanel').hidden = true;
+  $('upgradeToggle').setAttribute('aria-expanded', 'false');
+};
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
