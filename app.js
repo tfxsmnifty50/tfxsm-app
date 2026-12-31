@@ -9,6 +9,16 @@ const app = initializeApp(config);
 const auth = getAuth(app), db = getFirestore(app), storage = getStorage(app);
 const $ = (id) => document.getElementById(id);
 const say = (text) => ($('msg').textContent = text);
+function closeDialog(dialog) {
+  if (dialog?.open) dialog.close();
+}
+function openDialog(dialog) {
+  if (!dialog || dialog.open) return;
+  document.querySelectorAll('dialog[open]').forEach((openDialog) => {
+    if (openDialog !== dialog) closeDialog(openDialog);
+  });
+  dialog.showModal();
+}
 const ymd = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
 const formatLevelsDate = (date) => new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -18,7 +28,7 @@ const formatLevelsDate = (date) => new Intl.DateTimeFormat('en-IN', {
 }).format(new Date(`${date}T12:00:00+05:30`));
 const addDay = (s) => new Date(Date.parse(s + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
 const trading = (s, holidays) => ![0, 6].includes(new Date(s + 'T00:00:00Z').getUTCDay()) && !holidays.includes(s);
-let holidays = [], users = [], signingUp = false, pendingName = '';
+let holidays = [], users = [], signingUp = false, pendingName = '', pendingPlan = null, isAdmin = false;
 
 /* The n-th trading day, counting today if the market is open today. */
 function lastDay(n) {
@@ -58,11 +68,18 @@ async function run(task, done = '') {
 }
 
 /* Login and sign up */
-$('mode').onclick = () => {
-  signingUp = !signingUp;
+function setAuthMode(createAccount) {
+  signingUp = createAccount;
   $('nameRow').hidden = !signingUp;
   $('submit').textContent = signingUp ? 'Create account' : 'Log in';
   $('mode').textContent = signingUp ? 'Have an account? Log in' : 'New here? Create an account';
+  $('authTitle').textContent = signingUp ? 'Create account' : 'Member login';
+  $('name').required = signingUp;
+  if (!signingUp) $('name').value = '';
+}
+setAuthMode(false);
+$('mode').onclick = () => {
+  setAuthMode(!signingUp);
 };
 $('authForm').onsubmit = (e) => {
   e.preventDefault();
@@ -86,11 +103,22 @@ $('remove').onclick = () => {
 };
 
 onAuthStateChanged(auth, (user) => {
-  for (const id of ['auth', 'home', 'admin']) $(id).hidden = true;
+  isAdmin = false;
+  for (const id of ['auth', 'memberHome', 'admin']) {
+    $(id).hidden = true;
+    if ($(id).open) $(id).close();
+  }
+  $('memberLogin').textContent = 'Login';
+  $('memberLogin').setAttribute('aria-label', 'Member login');
+  $('vipLevels').hidden = true;
   $('logout').hidden = !user;
   $('upgradeToggle').hidden = true;
   $('upgradePanel').hidden = true;
-  if (!user) { $('auth').hidden = false; if ($('msg').textContent !== 'Account deleted.') say(''); return; }
+  if (!user) {
+    $('auth').hidden = false;
+    if ($('msg').textContent !== 'Account deleted.') say('');
+    return;
+  }
   run(() => load(user));
 });
 
@@ -107,7 +135,13 @@ async function load(user) {
   const me = snap.data();
   const left = me.expiresOn ? daysLeft(me.expiresOn) : 0;
   const active = !!me.expiresAt && me.expiresAt.toMillis() > Date.now();
-  $('hello').textContent = me.name || me.email;
+  const memberName = me.name || me.email;
+  const memberGreeting = `Hi, ${memberName}`;
+  $('hello').textContent = `Welcome, ${memberName}`;
+  $('memberLogin').textContent = memberGreeting;
+  $('memberLogin').title = 'Open account';
+  $('memberLogin').setAttribute('aria-label', `Open account for ${memberName}`);
+  $('vipLevels').hidden = false;
   $('planName').textContent = active ? `${me.plan}-day plan` : 'No active plan';
   $('daysLeft').textContent = active ? `${left} trading day${left === 1 ? '' : 's'} left` : '';
   $('until').textContent = active ? `Valid until ${me.expiresOn}` : 'Your account has no active plan right now.';
@@ -138,7 +172,13 @@ async function load(user) {
   }
   setPlanMessages(me, active, left);
   $('upgradeToggle').hidden = false;
-  $('home').hidden = false;
+  $('memberHome').hidden = false;
+  if ($('auth').open) $('auth').close();
+  if (pendingPlan) {
+    const plan = pendingPlan;
+    pendingPlan = null;
+    openPayment(plan.plan, plan.message);
+  }
 }
 
 function setPlanMessages(me, active, left) {
@@ -165,17 +205,133 @@ function setPlanMessages(me, active, left) {
       action = 'I want to change my plan';
       message = `${action}\n\nCurrent plan: ${currentDays} Trading Days\nRemaining: ${left} trading day${left === 1 ? '' : 's'}\nValid until: ${me.expiresOn}\n\nNew plan: ${plan.name}\nPrice: ${plan.price}`;
     }
-    $(plan.id).href = `https://api.whatsapp.com/send?phone=918075524213&text=${encodeURIComponent(message)}`;
+    for (const id of [plan.id, `${plan.id}Upgrade`, `${plan.id}Cta`]) {
+      const link = $(id);
+      if (!link) continue;
+      link.href = '#';
+      link.onclick = (event) => {
+        event.preventDefault();
+        openPayment(plan, message);
+      };
+    }
+  }
+
+}
+
+const publicPlans = [
+  { id: 'subscribe4', days: 4, price: '₹499', name: 'Basic · 4 Trading Days' },
+  { id: 'subscribe8', days: 8, price: '₹949', name: 'Standard · 8 Trading Days' },
+  { id: 'subscribe15', days: 15, price: '₹1,299', name: 'Best Value · 15 Trading Days' },
+];
+
+$('memberLogin').onclick = () => {
+  if (auth.currentUser) {
+    const dialog = isAdmin ? $('admin') : $('memberHome');
+    openDialog(dialog);
+  }
+  else {
+    setAuthMode(false);
+    openDialog($('auth'));
+  }
+};
+$('vipLevels').onclick = () => {
+  if (auth.currentUser) openDialog($('memberHome'));
+};
+
+for (const plan of publicPlans) {
+  for (const id of [plan.id, `${plan.id}Cta`, `${plan.id}Upgrade`]) {
+    const link = $(id);
+    if (!link) continue;
+    link.onclick = (event) => {
+      event.preventDefault();
+      openPayment(plan, `I want to join the ${plan.name} Plan\n\nSelected plan: ${plan.name}\nPrice: ${plan.price}`);
+    };
   }
 }
 
+function openPayment(plan, whatsappMessage) {
+  $('paymentPlanName').textContent = plan.name;
+  $('paymentAmount').textContent = plan.price;
+  showQrTab('amount');
+  const amount = plan.price.replace(/[₹,]/g, '').trim();
+  const note = `${plan.days}-day TFXSM plan`;
+  const upiUrl = `upi://pay?pa=tonyfxsm01@upi&pn=TFXSM%20Levels&am=${encodeURIComponent(amount + '.00')}&cu=INR&tn=${encodeURIComponent(note)}`;
+  $('openUpi').href = upiUrl;
+  $('amountQr').replaceChildren();
+  if (window.QRCode) {
+    new QRCode($('amountQr'), {
+      text: upiUrl,
+      width: 214,
+      height: 214,
+      colorDark: '#000000',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.H,
+    });
+    $('amountQrInstruction').textContent = `Scan to pay ₹${amount} exactly`;
+  } else {
+    $('amountQrInstruction').textContent = 'Amount QR could not load. Use the Original QR and enter the amount manually.';
+  }
+  $('paymentDone').onclick = () => {
+    const confirmation = `${whatsappMessage}\n\nI have completed the UPI payment. I am sending the screenshot for verification.`;
+    window.open(`https://api.whatsapp.com/send?phone=918075524213&text=${encodeURIComponent(confirmation)}`, '_blank', 'noopener');
+  };
+  $('upgradePanel').hidden = true;
+  $('upgradeToggle').setAttribute('aria-expanded', 'false');
+  openDialog($('paymentDialog'));
+}
+
+$('amountQrTab').onclick = () => showQrTab('amount');
+$('originalQrTab').onclick = () => showQrTab('original');
+function showQrTab(type) {
+  const amountActive = type === 'amount';
+  $('amountQrPanel').hidden = !amountActive;
+  $('originalQrPanel').hidden = amountActive;
+  $('amountQrTab').classList.toggle('active', amountActive);
+  $('originalQrTab').classList.toggle('active', !amountActive);
+  $('amountQrTab').setAttribute('aria-selected', String(amountActive));
+  $('originalQrTab').setAttribute('aria-selected', String(!amountActive));
+}
+
+$('paymentClose').onclick = () => closeDialog($('paymentDialog'));
+$('paymentDialog').onclick = (event) => {
+  if (event.target === $('paymentDialog')) closeDialog($('paymentDialog'));
+};
+$('logout').onclick = () => signOut(auth);
+document.querySelectorAll('[data-close-app]').forEach((button) => {
+  button.onclick = () => closeDialog(button.closest('dialog'));
+});
+document.querySelector('[data-close-auth]').onclick = () => {
+  closeDialog($('auth'));
+  setAuthMode(false);
+};
+$('copyUpi').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText('tonyfxsm01@upi');
+    $('copyUpi').textContent = 'Copied';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents($('paymentUpi'));
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    say('UPI ID selected. Copy it manually.');
+  }
+  setTimeout(() => { $('copyUpi').textContent = 'Copy'; }, 1600);
+};
+
 /* Admin panel */
 async function loadAdmin() {
+  isAdmin = true;
   $('aDate').value = ymd(new Date());
   $('holidays').value = holidays.join(', ');
   users = (await getDocs(collection(db, 'users'))).docs.map((d) => ({ id: d.id, ...d.data() }));
   drawUsers();
+  $('memberLogin').textContent = 'Admin';
+  $('memberLogin').title = 'Open admin panel';
+  $('memberLogin').setAttribute('aria-label', 'Open admin panel');
+  $('vipLevels').hidden = true;
   $('admin').hidden = false;
+  if ($('auth').open) $('auth').close();
 }
 const list = (text) => text.split(',').map((s) => s.trim()).filter(Boolean);
 $('holidayDate').onchange = () => {

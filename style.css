@@ -19,8 +19,10 @@ small,.fine,footer,#until{color:var(--mute);font-size:.82rem}footer{text-align:c
 ul{list-style:none}li{border-top:1px solid var(--rule);padding:12px 0;margin-top:10px;overflow-wrap:anywhere}li div{display:flex;gap:8px;margin-top:8px}li select{margin:0}
 .admin-plan-preview{display:block;margin-top:8px;line-height:1.4}
 
-.upgrade-toggle{position:fixed;z-index:30;right:18px;top:82px;padding:9px 12px;border:0;border-radius:999px;background:var(--blue);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.22)}
-.upgrade-panel{position:fixed;z-index:40;right:18px;top:72px;width:min(340px,calc(100vw - 36px));max-height:calc(100vh - 92px);overflow:auto;padding:16px;border:1px solid var(--rule);border-radius:18px;background:var(--card);box-shadow:0 18px 50px rgba(0,0,0,.28)}
+.account-actions{position:fixed;z-index:30;right:18px;top:82px;display:flex;align-items:center;gap:8px}
+.logout-button{padding:8px 12px;border:1px solid var(--rule);border-radius:99px;background:var(--card);color:var(--ink);font-weight:800;cursor:pointer}
+.upgrade-toggle{padding:9px 12px;border:0;border-radius:999px;background:var(--blue);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.upgrade-panel{position:fixed;z-index:40;right:18px;top:136px;width:min(340px,calc(100vw - 36px));max-height:calc(100vh - 156px);overflow:auto;padding:16px;border:1px solid var(--rule);border-radius:18px;background:var(--card);box-shadow:0 18px 50px rgba(0,0,0,.28)}
 .upgrade-panel-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
 .upgrade-panel-head h2{margin:0}
 .upgrade-close{width:34px;height:34px;padding:0;border:0;font-size:1.4rem;line-height:1}
@@ -34,3 +36,29 @@ ul{list-style:none}li{border-top:1px solid var(--rule);padding:12px 0;margin-top
 .plan-price{color:var(--ink)!important;font-size:1.35rem!important;font-weight:850;margin-bottom:6px}
 .plan-price span{color:var(--mute);font-size:.78rem;font-weight:600}
 .subscribe{display:block;text-align:center;margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--blue);color:#fff;text-decoration:none;font-size:.9rem;font-weight:800}
+
+.payment-dialog{width:min(420px,calc(100vw - 28px));margin:auto;padding:18px;border:1px solid var(--rule);border-radius:22px;background:var(--card);color:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.38)}
+.payment-dialog::backdrop{background:rgba(4,10,22,.68);backdrop-filter:blur(3px)}
+.payment-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.payment-head h2{margin:0}
+.payment-close{width:34px;height:34px;padding:0;border:0;font-size:1.4rem;line-height:1}
+.payment-plan{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--rule);border-radius:12px;background:var(--bg)}
+.payment-plan div{display:flex;flex-direction:column}
+.payment-plan strong:last-child{font-size:1.25rem}
+.qr-wrap{width:min(230px,78vw);margin:16px auto 8px;padding:8px;border:1px solid var(--rule);border-radius:14px;background:#fff}
+.qr-wrap img{display:block;width:100%;height:auto;border-radius:8px}
+.qr-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px;padding:4px;border-radius:12px;background:var(--bg)}
+.qr-tab{padding:8px;border:0;border-radius:8px;background:transparent;color:var(--mute)}
+.qr-tab.active{background:var(--card);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.amount-qr{display:flex;width:100%;justify-content:center;align-items:center}
+.amount-qr canvas{display:none!important}
+.amount-qr img{display:block!important;width:214px!important;max-width:100%!important;height:214px!important;object-fit:contain}
+.payment-instruction{text-align:center;color:var(--mute);font-size:.88rem}
+.upi-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 10px;padding:10px 12px;border:1px solid var(--rule);border-radius:12px}
+.upi-row div{display:flex;flex-direction:column;min-width:0}
+.upi-row strong{overflow-wrap:anywhere}
+.upi-row button{flex:none;padding:7px 10px}
+.open-upi,.payment-done{display:block;width:100%;text-align:center;text-decoration:none}
+.open-upi{margin-top:10px;padding:11px 12px;border-radius:10px;background:var(--blue);color:#fff;font-weight:800}
+.payment-done{margin-top:8px;padding:11px 12px;border:0;border-radius:10px;background:#128c7e;color:#fff}
+.payment-note{text-align:center;margin-top:10px;color:var(--mute);font-size:.78rem}
